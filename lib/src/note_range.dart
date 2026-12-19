@@ -1,60 +1,58 @@
 import 'package:collection/collection.dart';
 
-import 'clef.dart';
 import 'note_position.dart';
 
-class NoteRange {
-  final NotePosition firstPosition;
-  final NotePosition lastPosition;
-  final List<NotePosition> allPositions;
-  final List<NotePosition> naturalPositions;
-
-  NoteRange({
-    required NotePosition from,
-    required NotePosition to,
-    Accidental accidentals = Accidental.Sharp,
-  })  : firstPosition = from,
-        lastPosition = to,
-        allPositions = _positions(from, to, accidentals: accidentals),
-        naturalPositions = _positions(from, to, accidentals: Accidental.None);
-
-  factory NoteRange.forClefs(List<Clef> clefs, {bool extended = false}) {
-    final sortedClefs = clefs.sorted((left, right) => left
-        .firstLineNotePosition.octave
-        .compareTo(right.firstLineNotePosition.octave));
-
-    final from = sortedClefs.first.firstNotePosition(extended);
-    final to = sortedClefs.last.lastNotePosition(extended);
-
-    return NoteRange(from: from, to: to);
-  }
+class NoteRange(
+  final NotePosition firstPosition,
+  final NotePosition lastPosition, {
+  Accidental accidentals = Accidental.sharp,
+}) {
+  final List<NotePosition> allPositions = _positions(
+    firstPosition,
+    lastPosition,
+    accidentals: accidentals,
+  );
+  final List<NotePosition> naturalPositions = _positions(
+    firstPosition,
+    lastPosition,
+    accidentals: Accidental.none,
+  );
 
   bool contains(NotePosition notePosition) =>
-      allPositions.firstWhereOrNull((_) =>
-          _ == notePosition || _.alternativeAccidental == notePosition) !=
+      allPositions.firstWhereOrNull(
+        (x) => x == notePosition || x.alternativeAccidental == notePosition,
+      ) !=
       null;
 
-  static List<NotePosition> _positions(NotePosition from, NotePosition to,
-      {required Accidental accidentals}) {
+  static List<NotePosition> _positions(
+    NotePosition from,
+    NotePosition to, {
+    required Accidental accidentals,
+  }) {
     final List<NotePosition> positions = [];
 
     final fromFirstOctave = Note.values.skip(Note.values.indexOf(from.note));
     positions.addAll(
-        fromFirstOctave.map((_) => NotePosition(note: _, octave: from.octave)));
+      fromFirstOctave.map((x) => NotePosition(note: x, octave: from.octave)),
+    );
 
     if (to.octave > from.octave + 1) {
       for (int octave = from.octave + 1; octave < to.octave; octave++) {
         positions.addAll(
-            Note.values.map((_) => NotePosition(note: _, octave: octave)));
+          Note.values.map((x) => NotePosition(note: x, octave: octave)),
+        );
       }
     }
 
-    final toLastOctave =
-        Note.values.sublist(0, Note.values.indexOf(to.note) + 1);
+    final toLastOctave = Note.values.sublist(
+      0,
+      Note.values.indexOf(to.note) + 1,
+    );
     positions.addAll(
-        toLastOctave.map((_) => NotePosition(note: _, octave: to.octave)));
+      toLastOctave.map((x) => NotePosition(note: x, octave: to.octave)),
+    );
 
-    if (accidentals != Accidental.None) {
+    if (accidentals != Accidental.none) {
       int length = positions.length;
       int index = 0;
 
@@ -67,11 +65,12 @@ class NoteRange {
           case Note.G:
           case Note.A:
             var accidental = NotePosition(
-                note: positions[index].note,
-                octave: positions[index].octave,
-                accidental: Accidental.Sharp);
+              note: positions[index].note,
+              octave: positions[index].octave,
+              accidental: Accidental.sharp,
+            );
 
-            if (accidentals == Accidental.Flat) {
+            if (accidentals == Accidental.flat) {
               accidental = accidental.alternativeAccidental ?? accidental;
             }
 
@@ -87,35 +86,5 @@ class NoteRange {
     }
 
     return positions;
-  }
-}
-
-extension _ClefRanges on Clef {
-  NotePosition firstNotePosition(bool extended) {
-    switch (this) {
-      case Clef.Bass:
-        return NotePosition(note: Note.C, octave: 2);
-      case Clef.Alto:
-        return NotePosition(note: Note.C, octave: 3);
-      case Clef.Treble:
-        return extended
-            ? NotePosition(note: Note.C, octave: 3)
-            : NotePosition(note: Note.C, octave: 4);
-    }
-  }
-
-  NotePosition lastNotePosition(bool extended) {
-    switch (this) {
-      case Clef.Bass:
-        return extended
-            ? NotePosition(note: Note.C, octave: 5)
-            : NotePosition(note: Note.C, octave: 4);
-      case Clef.Alto:
-        return NotePosition(note: Note.C, octave: 5);
-      case Clef.Treble:
-        return extended
-            ? NotePosition(note: Note.C, octave: 7)
-            : NotePosition(note: Note.C, octave: 6);
-    }
   }
 }

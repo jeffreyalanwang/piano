@@ -6,7 +6,7 @@ void main() {
   test('Can generate natural note positions from ranges', () {
     final first = NotePosition(note: Note.C, octave: 3);
     final last = NotePosition(note: Note.C, octave: 5);
-    final range = NoteRange(from: first, to: last);
+    final range = NoteRange(first, last);
 
     final positions = range.naturalPositions;
 

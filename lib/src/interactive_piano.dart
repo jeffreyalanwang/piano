@@ -1,91 +1,88 @@
-import 'package:flutter/material.dart';
-
 import 'package:collection/collection.dart';
+import 'package:flutter/widget_previews.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'note_position.dart';
 import 'note_range.dart';
 
-typedef OnNotePositionTapped = void Function(NotePosition position);
+typedef OnKeyTapped = void Function(NotePosition);
 
 /// Renders a scrollable interactive piano.
-class InteractivePiano extends StatefulWidget {
+///
+/// See individual parameters for more information. The only required parameter
+/// is `noteRange`. Since the widget wraps a scroll view and therefore has no
+/// "intrinsic" size, be sure to use inside a parent that specifies one.
+///
+/// For example:
+/// ```
+/// SizedBox(
+///   width: 300,
+///   height: 100,
+///   child: InteractivePiano(
+///     noteRange: NoteRange.forClefs(
+///       [Clef.Treble],
+///       extended: true
+///     )
+///   )
+/// )
+/// ```
+///
+/// Normally you'll want to pass `keyWidth`—if you don't, the entire range of notes
+/// will be squashed into the width of the widget.
+class const InteractivePiano({
+  super.key,
+
   /// The range of notes to create interactive keys for.
-  final NoteRange noteRange;
+  required final NoteRange noteRange,
 
   /// The range of notes to highlight.
-  final List<NotePosition> highlightedNotes;
+  final List<NotePosition> highlightedNotes = const [],
 
   /// The color with which to draw highlighted notes; blended with the color of the key.
-  final Color highlightColor;
+  final Color highlightColor = Colors.red,
 
   /// Color to render "natural" notes—typically white.
-  final Color naturalColor;
+  final Color naturalColor = Colors.white,
 
   /// Color to render "accidental" notes (sharps and flats)—typically black.
-  final Color accidentalColor;
+  final Color accidentalColor = Colors.black,
 
   /// Whether to apply a repeating press animation to highlighted notes.
-  final bool animateHighlightedNotes;
+  final bool animateHighlightedNotes = false,
 
   /// Whether to treat tapped notes as flats instead of sharps. Affects the value passed to `onNotePositionTapped`.
-  final bool useAlternativeAccidentals;
+  final bool useAlternativeAccidentals = false,
 
   /// Whether to hide note names on keys.
-  final bool hideNoteNames;
+  final bool hideNoteNames = false,
 
   /// Whether to hide the scroll bar, that appears below the keys.
-  final bool hideScrollbar;
+  final bool hideScrollbar = false,
 
   /// Leave as `null` to have keys sized automatically to fit the width of the widget.
-  final double? keyWidth;
+  final double? keyWidth,
 
   /// Callback for interacting with piano keys.
-  final OnNotePositionTapped? onNotePositionTapped;
+  final OnKeyTapped? onKeyTapped,
 
   /// Set and change at any time (i.e. with `setState`) to cause the piano to scroll so that the desired note is centered.
-  final NotePosition? noteToScrollTo;
-
-  /// See individual parameters for more information. The only required parameter
-  /// is `noteRange`. Since the widget wraps a scroll view and therefore has no
-  /// "intrinsic" size, be sure to use inside a parent that specifies one.
-  ///
-  /// For example:
-  /// ```
-  /// SizedBox(
-  ///   width: 300,
-  ///   height: 100,
-  ///   child: InteractivePiano(
-  ///     noteRange: NoteRange.forClefs(
-  ///       [Clef.Treble],
-  ///       extended: true
-  ///     )
-  ///   )
-  /// )
-  /// ```
-  ///
-  /// Normally you'll want to pass `keyWidth`—if you don't, the entire range of notes
-  /// will be squashed into the width of the widget.
-  const InteractivePiano(
-      {Key? key,
-      required this.noteRange,
-      this.highlightedNotes = const [],
-      this.highlightColor = Colors.red,
-      this.naturalColor = Colors.white,
-      this.accidentalColor = Colors.black,
-      this.animateHighlightedNotes = false,
-      this.useAlternativeAccidentals = false,
-      this.hideNoteNames = false,
-      this.hideScrollbar = false,
-      this.onNotePositionTapped,
-      this.noteToScrollTo,
-      this.keyWidth})
-      : super(key: key);
-
+  final NotePosition? noteToScrollTo,
+}) extends StatefulWidget {
   @override
-  _InteractivePianoState createState() => _InteractivePianoState();
+  InteractivePianoState createState() => InteractivePianoState();
+
+  @Preview(name: 'InteractivePiano')
+  static Widget preview() {
+    return InteractivePiano(
+      highlightedNotes: [NotePosition(note: Note.C, octave: 3)],
+      keyWidth: 60,
+      noteRange: .new(.middleC, .new(note: .C, octave: 6)),
+      onKeyTapped: (_) {},
+    );
+  }
 }
 
-class _InteractivePianoState extends State<InteractivePiano> {
+class InteractivePianoState extends State<InteractivePiano> {
   /// We group notes into blocks of contiguous accidentals, since they need to be stacked
   late List<List<NotePosition>> _noteGroups;
 
@@ -115,16 +112,17 @@ class _InteractivePianoState extends State<InteractivePiano> {
     final noteToScrollTo = widget.noteToScrollTo;
     if (noteToScrollTo != null && oldWidget.noteToScrollTo != noteToScrollTo) {
       _scrollController?.animateTo(
-          _computeScrollOffsetForNotePosition(noteToScrollTo),
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut);
+        _computeScrollOffsetForNotePosition(noteToScrollTo),
+        duration: Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
     }
 
     super.didUpdateWidget(oldWidget);
   }
 
   double _computeScrollOffsetForNotePosition(NotePosition notePosition) {
-    final closestNatural = notePosition.copyWith(accidental: Accidental.None);
+    final closestNatural = notePosition.copyWith(accidental: Accidental.none);
 
     final int index = widget.noteRange.naturalPositions.indexOf(closestNatural);
 
@@ -135,7 +133,7 @@ class _InteractivePianoState extends State<InteractivePiano> {
     return (index * _lastKeyWidth + _lastKeyWidth / 2 - _lastWidth / 2);
   }
 
-  _updateNotePositions() {
+  void _updateNotePositions() {
     final notePositions = widget.noteRange.allPositions;
 
     if (widget.useAlternativeAccidentals) {
@@ -146,137 +144,144 @@ class _InteractivePianoState extends State<InteractivePiano> {
     }
 
     _noteGroups = notePositions
-        .splitBeforeIndexed((index, _) =>
-            _.accidental == Accidental.None &&
-            notePositions[index - 1].accidental == Accidental.None)
+        .splitBeforeIndexed(
+          (index, x) =>
+              x.accidental == Accidental.none &&
+              notePositions[index - 1].accidental == Accidental.none,
+        )
         .toList();
   }
 
   @override
   Widget build(BuildContext context) => Container(
-        color: Colors.black,
-        padding: const EdgeInsets.only(top: 2, bottom: 10),
-        child: Center(
-          child: LayoutBuilder(builder: (context, constraints) {
-            _lastWidth = constraints.maxWidth;
+    color: Colors.black,
+    padding: EdgeInsets.only(top: 2, bottom: 10),
+    child: Center(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          _lastWidth = constraints.maxWidth;
 
-            final numberOfKeys = widget.noteRange.naturalPositions.length;
-            _lastKeyWidth = widget.keyWidth ?? (_lastWidth - 2) / numberOfKeys;
+          final numberOfKeys = widget.noteRange.naturalPositions.length;
+          _lastKeyWidth = widget.keyWidth ?? (_lastWidth - 2) / numberOfKeys;
 
-            if (_scrollController == null) {
-              double scrollOffset = _computeScrollOffsetForNotePosition(
-                  widget.noteToScrollTo ?? NotePosition.middleC);
-              _scrollController =
-                  ScrollController(initialScrollOffset: scrollOffset);
-            }
+          if (_scrollController == null) {
+            double scrollOffset = _computeScrollOffsetForNotePosition(
+              widget.noteToScrollTo ?? NotePosition.middleC,
+            );
+            _scrollController = ScrollController(
+              initialScrollOffset: scrollOffset,
+            );
+          }
 
-            final showScrollbar = !widget.hideScrollbar &&
-                (numberOfKeys * _lastKeyWidth) > _lastWidth;
+          final showScrollbar =
+              !widget.hideScrollbar &&
+              (numberOfKeys * _lastKeyWidth) > _lastWidth;
 
-            return _MaybeScrollbar(
-                scrollController: showScrollbar ? _scrollController : null,
-                child: ListView.builder(
-                    shrinkWrap: true,
-                    physics: widget.hideScrollbar
-                        ? const NeverScrollableScrollPhysics()
-                        : const ClampingScrollPhysics(),
-                    itemCount: _noteGroups.length,
-                    controller: _scrollController,
-                    scrollDirection: Axis.horizontal,
-                    itemBuilder: (BuildContext context, int index) {
-                      final naturals = _noteGroups[index]
-                          .where((_) => _.accidental == Accidental.None);
-                      final accidentals = _noteGroups[index]
-                          .where((_) => _.accidental != Accidental.None);
+          return _MaybeScrollbar(
+            scrollController: showScrollbar ? _scrollController : null,
+            child: ListView.builder(
+              shrinkWrap: true,
+              physics: widget.hideScrollbar
+                  ? NeverScrollableScrollPhysics()
+                  : ClampingScrollPhysics(),
+              itemCount: _noteGroups.length,
+              controller: _scrollController,
+              scrollDirection: Axis.horizontal,
+              itemBuilder: (BuildContext context, int index) {
+                final naturals = _noteGroups[index].where(
+                  (x) => x.accidental == Accidental.none,
+                );
+                final accidentals = _noteGroups[index].where(
+                  (x) => x.accidental != Accidental.none,
+                );
 
-                      return Stack(
-                        children: [
-                          Row(
-                            children: naturals
-                                .map((note) => _PianoKey(
-                                    notePosition: note,
-                                    color: widget.naturalColor,
-                                    hideNoteName: widget.hideNoteNames,
-                                    isAnimated: widget
-                                            .animateHighlightedNotes &&
-                                        widget.highlightedNotes.contains(note),
-                                    highlightColor:
-                                        widget.highlightedNotes.contains(note)
-                                            ? widget.highlightColor
-                                            : null,
-                                    keyWidth: _lastKeyWidth,
-                                    onTap: _onNoteTapped(note)))
-                                .toList(),
-                          ),
-                          Positioned(
-                              top: 0.0,
-                              bottom: 0.0,
-                              left:
-                                  _lastKeyWidth / 2.0 + (_lastKeyWidth * 0.02),
-                              child: FractionallySizedBox(
-                                  alignment: Alignment.topCenter,
-                                  heightFactor: 0.55,
-                                  child: Row(
-                                    children: accidentals
-                                        .map(
-                                          (note) => _PianoKey(
-                                            notePosition: note,
-                                            color: widget.accidentalColor,
-                                            hideNoteName: widget.hideNoteNames,
-                                            isAnimated: widget
-                                                    .animateHighlightedNotes &&
-                                                widget.highlightedNotes
-                                                    .contains(note),
-                                            highlightColor: widget
-                                                    .highlightedNotes
-                                                    .contains(note)
-                                                ? widget.highlightColor
-                                                : null,
-                                            keyWidth: _lastKeyWidth,
-                                            onTap: _onNoteTapped(note),
-                                          ),
-                                        )
-                                        .toList(),
-                                  ))),
-                        ],
-                      );
-                    }));
-          }),
-        ),
-      );
+                return Stack(
+                  children: [
+                    Row(
+                      children: naturals
+                          .map(
+                            (note) => _PianoKey(
+                              key: ValueKey(note),
+                              notePosition: note,
+                              color: widget.naturalColor,
+                              hideNoteName: widget.hideNoteNames,
+                              isAnimated:
+                                  widget.animateHighlightedNotes &&
+                                  widget.highlightedNotes.contains(note),
+                              highlightColor:
+                                  widget.highlightedNotes.contains(note)
+                                  ? widget.highlightColor
+                                  : null,
+                              keyWidth: _lastKeyWidth,
+                              onTap: _onNoteTapped(note),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                    Positioned(
+                      top: 0.0,
+                      bottom: 0.0,
+                      left: _lastKeyWidth / 2.0 + (_lastKeyWidth * 0.02),
+                      child: FractionallySizedBox(
+                        alignment: Alignment.topCenter,
+                        heightFactor: 0.55,
+                        child: Row(
+                          children: accidentals
+                              .map(
+                                (note) => _PianoKey(
+                                  notePosition: note,
+                                  color: widget.accidentalColor,
+                                  hideNoteName: widget.hideNoteNames,
+                                  isAnimated:
+                                      widget.animateHighlightedNotes &&
+                                      widget.highlightedNotes.contains(note),
+                                  highlightColor:
+                                      widget.highlightedNotes.contains(note)
+                                      ? widget.highlightColor
+                                      : null,
+                                  keyWidth: _lastKeyWidth,
+                                  onTap: _onNoteTapped(note),
+                                ),
+                              )
+                              .toList(),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          );
+        },
+      ),
+    ),
+  );
 
-  void Function()? _onNoteTapped(NotePosition notePosition) =>
-      widget.onNotePositionTapped == null
-          ? null
-          : () => widget.onNotePositionTapped!(notePosition);
+  void Function()? _onNoteTapped(NotePosition note) =>
+      widget.onKeyTapped == null
+      ? null
+      : () => widget.onKeyTapped!(note);
 }
 
-class _PianoKey extends StatefulWidget {
-  final NotePosition notePosition;
-  final double keyWidth;
-  final BorderRadius _borderRadius;
-  final bool hideNoteName;
-  final VoidCallback? onTap;
-  final bool isAnimated;
+// ignore: prefer_const_constructors_in_immutables | needs non-const initializers
+class _PianoKey({
+  super.key,
+  required final NotePosition notePosition,
+  required final double keyWidth,
+  required final bool hideNoteName,
+  required final VoidCallback? onTap,
+  required final bool isAnimated,
+  required Color color,
+  Color? highlightColor,
+}) extends StatefulWidget {
+  final _borderRadius = BorderRadius.only(
+    bottomLeft: Radius.circular(keyWidth * 0.2),
+    bottomRight: Radius.circular(keyWidth * 0.2),
+  );
 
-  final Color _color;
-
-  _PianoKey({
-    Key? key,
-    required this.notePosition,
-    required this.keyWidth,
-    required this.hideNoteName,
-    required this.onTap,
-    required this.isAnimated,
-    required Color color,
-    Color? highlightColor,
-  })  : _borderRadius = BorderRadius.only(
-            bottomLeft: Radius.circular(keyWidth * 0.2),
-            bottomRight: Radius.circular(keyWidth * 0.2)),
-        _color = (highlightColor != null)
-            ? Color.lerp(color, highlightColor, 0.5) ?? highlightColor
-            : color,
-        super(key: key);
+  final _color = (highlightColor != null)
+      ? Color.lerp(color, highlightColor, 0.5) ?? highlightColor
+      : color;
 
   @override
   __PianoKeyState createState() => __PianoKeyState();
@@ -291,23 +296,29 @@ class __PianoKeyState extends State<_PianoKey>
   void initState() {
     super.initState();
 
-    const animationBegin = 1.0;
-    const animationEnd = 0.95;
+    final animationBegin = 1.0;
+    final animationEnd = 0.95;
     _controller = AnimationController(
-        duration: const Duration(milliseconds: 2000), vsync: this);
+      duration: const Duration(milliseconds: 2000),
+      vsync: this,
+    );
 
     _animation = TweenSequence(<TweenSequenceItem<double>>[
       TweenSequenceItem<double>(
-        tween: Tween<double>(begin: animationBegin, end: animationEnd)
-            .chain(CurveTween(curve: Curves.decelerate)),
+        tween: Tween<double>(
+          begin: animationBegin,
+          end: animationEnd,
+        ).chain(CurveTween(curve: Curves.decelerate)),
         weight: 30.0,
       ),
       TweenSequenceItem<double>(
-        tween: Tween<double>(begin: animationEnd, end: animationBegin)
-            .chain(CurveTween(curve: Curves.bounceOut)),
+        tween: Tween<double>(
+          begin: animationEnd,
+          end: animationBegin,
+        ).chain(CurveTween(curve: Curves.bounceOut)),
         weight: 20.0,
       ),
-      TweenSequenceItem(tween: ConstantTween(animationBegin), weight: 50)
+      TweenSequenceItem(tween: ConstantTween(animationBegin), weight: 50),
     ]).animate(_controller);
 
     _startOrStopAnimation();
@@ -338,102 +349,100 @@ class __PianoKeyState extends State<_PianoKey>
 
   @override
   Widget build(BuildContext context) => Container(
-        width: widget.keyWidth,
-        padding: EdgeInsets.symmetric(
-            horizontal: (widget.keyWidth *
-                    (widget.notePosition.accidental == Accidental.None
-                        ? 0.02
-                        : 0.04))
-                .ceilToDouble()),
-        child: ScaleTransition(
-          scale: _animation,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Semantics(
-                  button: true,
-                  hint: widget.notePosition.name,
-                  child: Material(
-                      borderRadius: widget._borderRadius,
-                      elevation:
-                          widget.notePosition.accidental != Accidental.None
-                              ? 3.0
-                              : 0.0,
-                      shadowColor: Colors.black,
-                      color: widget._color,
-                      child: InkWell(
-                        borderRadius: widget._borderRadius,
-                        highlightColor: Colors.grey,
-                        onTap: widget.onTap == null ? null : () {},
-                        onTapDown: widget.onTap == null
-                            ? null
-                            : (_) {
-                                widget.onTap!();
-                              },
-                      ))),
-              Positioned(
-                left: 0.0,
-                right: 0.0,
-                bottom: widget.keyWidth / 3,
-                child: IgnorePointer(
-                  child: Container(
-                    decoration: (widget.notePosition == NotePosition.middleC)
-                        ? const BoxDecoration(
-                            color: Colors.red,
-                            shape: BoxShape.circle,
-                          )
-                        : null,
-                    child: widget.hideNoteName
-                        ? SizedBox(
-                            width: widget.keyWidth / 2,
-                            height: widget.keyWidth / 2,
-                          )
-                        : Padding(
-                            padding: const EdgeInsets.all(2),
-                            child: Text(
-                              widget.notePosition.name,
-                              textAlign: TextAlign.center,
-                              textScaleFactor: 1.0,
-                              style: TextStyle(
-                                fontSize: widget.keyWidth / 3.5,
-                                color: widget.notePosition.accidental ==
-                                        Accidental.None
-                                    ? (widget.notePosition ==
-                                            NotePosition.middleC)
-                                        ? Colors.white
-                                        : Colors.black
-                                    : Colors.white,
-                              ),
-                            ),
-                          ),
-                  ),
-                ),
+    width: widget.keyWidth,
+    padding: EdgeInsets.symmetric(
+      horizontal:
+          (widget.keyWidth *
+                  (widget.notePosition.accidental == Accidental.none
+                      ? 0.02
+                      : 0.04))
+              .ceilToDouble(),
+    ),
+    child: ScaleTransition(
+      scale: _animation,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Semantics(
+            button: true,
+            hint: widget.notePosition.name,
+            child: Material(
+              borderRadius: widget._borderRadius,
+              elevation: widget.notePosition.accidental != Accidental.none
+                  ? 3.0
+                  : 0.0,
+              shadowColor: Colors.black,
+              color: widget._color,
+              child: InkWell(
+                borderRadius: widget._borderRadius,
+                highlightColor: Colors.grey,
+                onTap: widget.onTap == null ? null : () {},
+                onTapDown: widget.onTap == null
+                    ? null
+                    : (_) {
+                        widget.onTap!();
+                      },
               ),
-            ],
+            ),
           ),
-        ),
-      );
+          Positioned(
+            left: 0.0,
+            right: 0.0,
+            bottom: widget.keyWidth / 3,
+            child: IgnorePointer(
+              child: Container(
+                decoration: (widget.notePosition == NotePosition.middleC)
+                    ? BoxDecoration(color: Colors.red, shape: BoxShape.circle)
+                    : null,
+                child: widget.hideNoteName
+                    ? SizedBox(
+                        width: widget.keyWidth / 2,
+                        height: widget.keyWidth / 2,
+                      )
+                    : Padding(
+                        padding: EdgeInsets.all(2),
+                        child: Text(
+                          widget.notePosition.name,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: widget.keyWidth / 3.5,
+                            color:
+                                widget.notePosition.accidental ==
+                                    Accidental.none
+                                ? (widget.notePosition == NotePosition.middleC)
+                                      ? Colors.white
+                                      : Colors.black
+                                : Colors.white,
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
-class _MaybeScrollbar extends StatelessWidget {
-  final ScrollController? scrollController;
-  final Widget child;
-
-  const _MaybeScrollbar(
-      {Key? key, required this.scrollController, required this.child})
-      : super(key: key);
-
+class const _MaybeScrollbar({
+  super.key,
+  required final ScrollController? scrollController,
+  required final Widget child,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => (scrollController == null)
       ? Container(child: child)
       : RawScrollbar(
           thumbColor: Colors.grey.shade600,
-          radius: const Radius.circular(16),
+          radius: Radius.circular(16),
           thickness: 16,
           thumbVisibility: true,
           controller: scrollController,
           child: Container(
-              color: Colors.black,
-              padding: const EdgeInsets.only(bottom: 24),
-              child: child));
+            color: Colors.black,
+            padding: EdgeInsets.only(bottom: 24),
+            child: child,
+          ),
+        );
 }
