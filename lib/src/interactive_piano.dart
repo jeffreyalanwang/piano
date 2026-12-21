@@ -152,115 +152,128 @@ class InteractivePianoState extends State<InteractivePiano> {
         .toList();
   }
 
+  /// Brightens the scrollbar theme to account for the black background.
+  ScrollbarThemeData _scrollbarTheme(BuildContext context) {
+    final ancestor = ScrollbarTheme.of(context);
+    final ancestorThumbColor = ancestor.thumbColor;
+    return ancestor.copyWith(
+      thumbColor: .resolveWith((states) {
+        final ancestorValue = ancestorThumbColor?.resolve(states);
+        return .lerp(ancestorValue, Colors.white, .5);
+      }),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Container(
     color: Colors.black,
     padding: EdgeInsets.only(top: 2, bottom: 10),
-    child: Center(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          _lastWidth = constraints.maxWidth;
+    child: ScrollbarTheme(
+      data: _scrollbarTheme(context),
+      child: Center(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            _lastWidth = constraints.maxWidth;
 
-          final numberOfKeys = widget.noteRange.naturalPositions.length;
-          _lastKeyWidth = widget.keyWidth ?? (_lastWidth - 2) / numberOfKeys;
+            final numberOfKeys = widget.noteRange.naturalPositions.length;
+            _lastKeyWidth = widget.keyWidth ?? (_lastWidth - 2) / numberOfKeys;
 
-          if (_scrollController == null) {
-            double scrollOffset = _computeScrollOffsetForNotePosition(
-              widget.noteToScrollTo ?? NotePosition.middleC,
-            );
-            _scrollController = ScrollController(
-              initialScrollOffset: scrollOffset,
-            );
-          }
+            if (_scrollController == null) {
+              double scrollOffset = _computeScrollOffsetForNotePosition(
+                widget.noteToScrollTo ?? NotePosition.middleC,
+              );
+              _scrollController = ScrollController(
+                initialScrollOffset: scrollOffset,
+              );
+            }
 
-          final showScrollbar =
-              !widget.hideScrollbar &&
-              (numberOfKeys * _lastKeyWidth) > _lastWidth;
+            final showScrollbar =
+                !widget.hideScrollbar &&
+                (numberOfKeys * _lastKeyWidth) > _lastWidth;
 
-          return _MaybeScrollbar(
-            scrollController: showScrollbar ? _scrollController : null,
-            child: ListView.builder(
-              shrinkWrap: true,
-              physics: widget.hideScrollbar
-                  ? NeverScrollableScrollPhysics()
-                  : ClampingScrollPhysics(),
-              itemCount: _noteGroups.length,
-              controller: _scrollController,
-              scrollDirection: Axis.horizontal,
-              itemBuilder: (BuildContext context, int index) {
-                final naturals = _noteGroups[index].where(
-                  (x) => x.accidental == Accidental.none,
-                );
-                final accidentals = _noteGroups[index].where(
-                  (x) => x.accidental != Accidental.none,
-                );
+            return _MaybeScrollbar(
+              scrollController: showScrollbar ? _scrollController : null,
+              child: ListView.builder(
+                shrinkWrap: true,
+                physics: widget.hideScrollbar
+                    ? NeverScrollableScrollPhysics()
+                    : ClampingScrollPhysics(),
+                itemCount: _noteGroups.length,
+                controller: _scrollController,
+                scrollDirection: Axis.horizontal,
+                itemBuilder: (BuildContext context, int index) {
+                  final naturals = _noteGroups[index].where(
+                    (x) => x.accidental == Accidental.none,
+                  );
+                  final accidentals = _noteGroups[index].where(
+                    (x) => x.accidental != Accidental.none,
+                  );
 
-                return Stack(
-                  children: [
-                    Row(
-                      children: naturals
-                          .map(
-                            (note) => _PianoKey(
-                              key: ValueKey(note),
-                              notePosition: note,
-                              color: widget.naturalColor,
-                              hideNoteName: widget.hideNoteNames,
-                              isAnimated:
-                                  widget.animateHighlightedNotes &&
-                                  widget.highlightedNotes.contains(note),
-                              highlightColor:
-                                  widget.highlightedNotes.contains(note)
-                                  ? widget.highlightColor
-                                  : null,
-                              keyWidth: _lastKeyWidth,
-                              onTap: _onNoteTapped(note),
-                            ),
-                          )
-                          .toList(),
-                    ),
-                    Positioned(
-                      top: 0.0,
-                      bottom: 0.0,
-                      left: _lastKeyWidth / 2.0 + (_lastKeyWidth * 0.02),
-                      child: FractionallySizedBox(
-                        alignment: Alignment.topCenter,
-                        heightFactor: 0.55,
-                        child: Row(
-                          children: accidentals
-                              .map(
-                                (note) => _PianoKey(
-                                  notePosition: note,
-                                  color: widget.accidentalColor,
-                                  hideNoteName: widget.hideNoteNames,
-                                  isAnimated:
-                                      widget.animateHighlightedNotes &&
-                                      widget.highlightedNotes.contains(note),
-                                  highlightColor:
-                                      widget.highlightedNotes.contains(note)
-                                      ? widget.highlightColor
-                                      : null,
-                                  keyWidth: _lastKeyWidth,
-                                  onTap: _onNoteTapped(note),
-                                ),
-                              )
-                              .toList(),
+                  return Stack(
+                    children: [
+                      Row(
+                        children: naturals
+                            .map(
+                              (note) => _PianoKey(
+                                key: ValueKey(note),
+                                notePosition: note,
+                                color: widget.naturalColor,
+                                hideNoteName: widget.hideNoteNames,
+                                isAnimated:
+                                    widget.animateHighlightedNotes &&
+                                    widget.highlightedNotes.contains(note),
+                                highlightColor:
+                                    widget.highlightedNotes.contains(note)
+                                    ? widget.highlightColor
+                                    : null,
+                                keyWidth: _lastKeyWidth,
+                                onTap: _onNoteTapped(note),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                      Positioned(
+                        top: 0.0,
+                        bottom: 0.0,
+                        left: _lastKeyWidth / 2.0 + (_lastKeyWidth * 0.02),
+                        child: FractionallySizedBox(
+                          alignment: Alignment.topCenter,
+                          heightFactor: 0.55,
+                          child: Row(
+                            children: accidentals
+                                .map(
+                                  (note) => _PianoKey(
+                                    notePosition: note,
+                                    color: widget.accidentalColor,
+                                    hideNoteName: widget.hideNoteNames,
+                                    isAnimated:
+                                        widget.animateHighlightedNotes &&
+                                        widget.highlightedNotes.contains(note),
+                                    highlightColor:
+                                        widget.highlightedNotes.contains(note)
+                                        ? widget.highlightColor
+                                        : null,
+                                    keyWidth: _lastKeyWidth,
+                                    onTap: _onNoteTapped(note),
+                                  ),
+                                )
+                                .toList(),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                );
-              },
-            ),
-          );
-        },
+                    ],
+                  );
+                },
+              ),
+            );
+          },
+        ),
       ),
     ),
   );
 
   void Function()? _onNoteTapped(NotePosition note) =>
-      widget.onKeyTapped == null
-      ? null
-      : () => widget.onKeyTapped!(note);
+      widget.onKeyTapped == null ? null : () => widget.onKeyTapped!(note);
 }
 
 // ignore: prefer_const_constructors_in_immutables | needs non-const initializers
@@ -430,18 +443,25 @@ class const _MaybeScrollbar({
   required final ScrollController? scrollController,
   required final Widget child,
 }) extends StatelessWidget {
+  double _scrollbarPaddingThickness(BuildContext context) {
+    final scrollbarThickness =
+        ScrollbarTheme.of(context).thickness?.resolve({.pressed})
+        // 8.0 is big enough for any default (4.0 - 8.0)
+        ??
+        8.0;
+    return scrollbarThickness * 1.5;
+  }
+
   @override
   Widget build(BuildContext context) => (scrollController == null)
       ? Container(child: child)
-      : RawScrollbar(
-          thumbColor: Colors.grey.shade600,
-          radius: Radius.circular(16),
-          thickness: 16,
+      : Scrollbar(
           thumbVisibility: true,
           controller: scrollController,
           child: Container(
-            color: Colors.black,
-            padding: EdgeInsets.only(bottom: 24),
+            padding: EdgeInsets.only(
+              bottom: _scrollbarPaddingThickness(context),
+            ),
             child: child,
           ),
         );
