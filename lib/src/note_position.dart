@@ -2,12 +2,28 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'note_position.freezed.dart';
 
-enum Note { C, D, E, F, G, A, B }
+enum const Note(
+  /// The number to add to 24 to get the MIDI pitch in octave 1.
+  final int pitchOffset,
+) {
+  C(0),
+  D(2),
+  E(4),
+  F(5),
+  G(7),
+  A(9),
+  B(11),
+}
 
-enum const Accidental(final String symbol) {
-  sharp("♯"),
-  flat("♭"),
-  none(""),
+enum const Accidental(
+  final String symbol,
+
+  /// The number to add to the natural note's MIDI pitch to account for the accidental.
+  final int pitchOffset,
+) {
+  sharp("♯", 1),
+  flat("♭", -1),
+  none("", 0),
 }
 
 extension NoteAccidentals on Note {
@@ -51,37 +67,8 @@ class const NotePosition({
   String get name => "${note.name}${accidental.symbol}$octave";
 
   /// Corresponds to the MIDI note number.
-  int get pitch {
-    int offset;
-    switch (note) {
-      case Note.C:
-        offset = 24; // C1
-        break;
-      case Note.D:
-        offset = 26;
-        break;
-      case Note.E:
-        offset = 28;
-        break;
-      case Note.F:
-        offset = 29;
-        break;
-      case Note.G:
-        offset = 31;
-        break;
-      case Note.A:
-        offset = 33;
-        break;
-      case Note.B:
-        offset = 35;
-    }
-    if (accidental == Accidental.flat) {
-      offset -= 1;
-    } else if (accidental == Accidental.sharp) {
-      offset += 1;
-    }
-    return offset + ((octave - 1) * 12);
-  }
+  int get pitch =>
+      note.pitchOffset + ((octave + 1) * 12) + accidental.pitchOffset;
 
   NotePosition? get alternativeAccidental {
     switch (accidental) {
